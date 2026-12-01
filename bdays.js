@@ -21,7 +21,7 @@ function bdaysOn(ds) {
 function bdayAlerts() {
   const t = today();
   return bdays().map((b) => { const ds = bdayNext(b, t); return { b, ds, left: daysBetween(iso(t), ds) }; })
-    .filter((x) => x.left <= bdayLead(x.b)).sort((a, b) => a.left - b.left);
+    .filter((x) => x.left <= bdayLead(x.b) && x.b.congratulated_on !== x.ds).sort((a, b) => a.left - b.left);
 }
 function bdayText({ b, ds, left }) {
   const age = bdayAge(b, ds), who = esc(b.name) + (age ? ` (${age} ${plural(age, "год", "года", "лет")})` : "");
@@ -60,7 +60,7 @@ function openBday(id) {
       const d = +F.d, mo = +F.m, y = +F.y || null;
       if (!F.name.trim()) return toast("Напишите, чей день рождения");
       if (!(mo >= 1 && mo <= 12) || !(d >= 1 && d <= new Date(2024, mo, 0).getDate())) return toast("Проверьте день и месяц");
-      const rec = { id: b ? b.id : uid(), name: F.name.trim(), d, m: mo, y, close: !!F.close, rel: F.rel, note: (F.note || "").trim() };
+      const rec = { ...b, id: b ? b.id : uid(), name: F.name.trim(), d, m: mo, y, close: !!F.close, rel: F.rel, note: (F.note || "").trim() };
       const list = b ? all.map((x) => (x.id === b.id ? rec : x)) : [...all, rec];
       closeModal();
       await saveItem(it ? { ...it, data: { ...it.data, list } } : { type: "kv", vis: "shared", data: { key: "birthdays", list } }, b ? "Сохранено" : "День рождения добавлен");
@@ -74,5 +74,17 @@ function openBday(id) {
   draw();
 }
 function bindBdays(root) {
+  $$("[data-bday-done]", root).forEach((button) => (button.onclick = async () => {
+    const item = bdayKv();
+    const id = button.dataset.bdayDone, date = button.dataset.ds;
+    if (!item || !item.data.list.some((b) => b.id === id && b.congratulated_on !== date)) return;
+    button.disabled = true;
+    const list = item.data.list.map((b) => b.id === id ? { ...b, congratulated_on: date } : b);
+    try {
+      await saveItem({ ...item, data: { ...item.data, list } });
+    } finally {
+      button.disabled = false;
+    }
+  }));
   $$("[data-bday-open]", root).forEach((b) => (b.onclick = (e) => { e.stopPropagation(); openBday(b.dataset.bdayOpen); }));
 }

@@ -107,6 +107,23 @@ function goalsWidget() {
     ${list.map((g) => `<button class="goal" data-goal="${g.id}"><span>${esc(g.data.title)}</span><div class="bar"><i style="width:${goalPct(g)}%;background:${OWNER_C[g.data.owner]}"></i></div><span class="mono muted">${pn(g.data.owner).toUpperCase()} · ${esc(goalLine(g))}</span></button>`).join("") || '<span class="note">Целей пока нет</span>'}</div>`;
 }
 
+const forecastItem = (month) => kv("income_forecast:" + month);
+function openIncomeForecast(month) {
+  const key = "income_forecast:" + month;
+  const amount = forecastItem(month)?.data.amount ?? "";
+  openModal(`<div class="sheet-h"><button data-close>Отмена</button><b>Прогнозируемый заработок</b><button class="go" data-save>Сохранить</button></div>
+    <label class="field"><span>Ожидаемая сумма за месяц, ₽</span><input type="number" min="0" step="0.01" inputmode="decimal" id="forecastAmount" value="${amount}"></label>`, (modal) => {
+    $("[data-close]", modal).onclick = closeModal;
+    $("[data-save]", modal).onclick = async () => {
+      const input = $("#forecastAmount", modal);
+      if (!input.checkValidity()) return toast("Проверьте сумму");
+      const item = forecastItem(month);
+      const data = { key, amount: input.value === "" ? null : input.valueAsNumber };
+      closeModal();
+      await saveItem(item ? { ...item, data } : { id: monthlyRecordId("2", month), type: "kv", vis: "shared", data }, "Прогноз сохранён");
+    };
+  });
+}
 /* ----- страница ----- */
 function renderBalance(main) {
   const me = S.me.person;
@@ -117,6 +134,8 @@ function renderBalance(main) {
   const pct = spherePct(owner, S.wsel, mon);
   const rate = ratingItem(owner, mon)?.data.scores || {};
   const canRate = owner === me || owner === "we";
+  const now = today(), forecastMonth = iso(now).slice(0, 7);
+  const forecast = forecastItem(forecastMonth)?.data.amount;
   const glist = goals().filter((g) => !S.gfilter || S.gfilter === "all" || g.data.owner === S.gfilter).sort((a, b) => (a.data.done ? 1 : 0) - (b.data.done ? 1 : 0));
   main.innerHTML = `<div class="page-h">${mobBack()}<h1>Баланс</h1><span class="spacer"></span>
       <div class="arrows"><button class="icon-btn" data-ww="-1" aria-label="Прошлая неделя">‹</button><button class="pill-btn" data-ww="0">${rangeLabel(mon)}</button><button class="icon-btn" data-ww="1" aria-label="Следующая неделя">›</button></div>
@@ -136,6 +155,7 @@ function renderBalance(main) {
       </div>
     </div>`}
     <div class="panel"><h2>Цели <span style="display:flex;gap:6px;flex-wrap:wrap"><span class="tabs">${[["all", "Все"], ["luba", "Люба"], ["zhenya", "Женя"], ["we", "Мы"], ["sasha", "Саша"]].map(([k, n]) => `<button class="${(S.gfilter || "all") === k ? "on" : ""}" data-gf="${k}">${n}</button>`).join("")}</span><button class="btn primary" data-gnew>+ Цель</button></span></h2>
+      <div class="setrow"><span>Прогнозируемый заработок · ${MONTHS[now.getMonth()].toLowerCase()}</span><button class="btn sm" data-income-forecast>${forecast == null ? "Указать сумму" : rub(forecast)}</button></div>
       <div class="goals">${glist.map((g) => { const d = g.data, p = goalPct(g); return `<div class="gcard${d.done ? " done" : ""}" style="--c:${OWNER_C[d.owner]}">
         <button class="gt" data-goal="${g.id}"><b>${esc(d.title)}</b><small>${pn(d.owner)} · ${esc(d.sphere || "")}${d.deadline ? ` · до ${fmtDate(d.deadline)}` : ""}</small></button>
         <div class="bar"><i style="width:${p}%;background:var(--c)"></i></div>
@@ -154,6 +174,7 @@ function renderBalance(main) {
   }));
   $$("[data-gf]", main).forEach((b) => (b.onclick = () => { S.gfilter = b.dataset.gf; render(); }));
   $("[data-gnew]", main).onclick = () => openGoal(null);
+  $("[data-income-forecast]", main).onclick = () => openIncomeForecast(forecastMonth);
   bindToday(main);
 }
 function bindBalance(root) {

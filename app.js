@@ -9,7 +9,7 @@ const PEOPLE = {
   luba: { n: "Люба", c: "var(--luba)" }, zhenya: { n: "Женя", c: "var(--zhenya)" }, we: { n: "Мы", c: "var(--we)" },
   sasha: { n: "Саша", c: "var(--sasha)" }, babushka: { n: "Бабушка", c: "var(--babushka)" }, self: { n: "Сама", c: "var(--muted)" },
 };
-const CATS = [{ k: "work", n: "Работа" }, { k: "care", n: "Забота" }, { k: "sasha", n: "Саша" }, { k: "serv", n: "Служение" }, { k: "self", n: "Личное" }];
+const CATS = [{ k: "work", n: "Работа" }, { k: "care", n: "Забота" }, { k: "sasha", n: "Саша" }, { k: "serv", n: "Служение" }, { k: "self", n: "Долгосрочное" }];
 const catName = (k) => CATS.find((c) => c.k === k)?.n || "";
 // тип задачи: что именно надо сделать (первым — «без выбора»)
 const TASK_KINDS = [["", "Без выбора"], ["do", "Сделать"], ["call", "Созвониться"], ["pay", "Оплатить"], ["meet", "Встретиться"], ["plan", "Планёрка"]];
@@ -96,17 +96,13 @@ const byTime = (a, b) => (a.all_day === b.all_day ? (a.start || "99").localeComp
 const eventsOn = (ds, all = false) => events().filter((e) => occursOn(e, ds)).map((e) => occ(e, ds)).filter((o) => all || passFilter(o)).sort(byTime);
 function extrasOn(ds) {
   const out = [], f = S.filter;
-  payments().forEach((p) => { if (payDueOn(p, ds) && (f === "all" || f === "we" || p.data.payer === f || p.data.payer === "any" || (f === "sasha" && p.data.cat === "sasha"))) {
-    const paid = !!p.data.paid?.[payKey(p, ds)];
-    out.push({ kind: "pay", id: p.id, title: +p.data.amount > 0 ? `${p.data.title} · ${rub(p.data.amount)}` : p.data.title, short: `₽ ${p.data.title}`, paid, over: !paid && ds < iso(today()) });
-  } });
   if (f === "all" || f === "we") listItemsOn(ds).forEach(({ l, i }) => out.push({ kind: "list", id: l.id, title: i.t, short: i.t, paid: i.done }));
   docs().forEach((d) => { if (d.data.expires === ds) out.push({ kind: "doc", id: d.id, title: `Истекает: ${d.data.title}`, short: `Срок: ${d.data.title}` }); });
   bdaysOn(ds).forEach((b) => { const age = bdayAge(b, ds); out.push({ kind: "bday", id: b.id, title: `ДР: ${b.name}${age ? ` (${age})` : ""}`, short: `ДР: ${b.name}` }); });
   return out;
 }
-const extraAttr = (x) => (x.kind === "pay" ? `data-pay-open="${x.id}"` : x.kind === "doc" ? `data-open-doc="${x.id}"` : x.kind === "bday" ? `data-bday-open="${x.id}"` : `data-open-list="${x.id}"`);
-const extraBtn = (x) => `<button class="ev extra ${x.kind}${x.paid ? " paid" : ""}${x.over ? " warn" : ""}" ${extraAttr(x)}><span class="tx"><span>${x.kind === "pay" ? (x.paid ? "оплачено" : "платёж") : x.kind === "doc" ? "документ" : x.kind === "bday" ? "день рождения" : "из списка"}</span><b>${esc(x.title)}</b></span></button>`;
+const extraAttr = (x) => (x.kind === "doc" ? `data-open-doc="${x.id}"` : x.kind === "bday" ? `data-bday-open="${x.id}"` : `data-open-list="${x.id}"`);
+const extraBtn = (x) => `<button class="ev extra ${x.kind}${x.paid ? " paid" : ""}${x.over ? " warn" : ""}" ${extraAttr(x)}><span class="tx"><span>${x.kind === "doc" ? "документ" : x.kind === "bday" ? "день рождения" : "из списка"}</span><b>${esc(x.title)}</b></span></button>`;
 const showCycle = () => S.cycleLayer && cycleItem();
 const needsPick = (o) => o.who === "sasha" && !o.routine && !o.pick && !o.no_pick && !o.all_day;
 
@@ -359,7 +355,7 @@ function monthHTML() {
   for (let i = 0; i < cells; i++) {
     const d = addD(start, i);
     if (i % 7 === 0) h += spansRow(Array.from({ length: 7 }, (_, k) => iso(addD(start, i + k))), "mo-spans");
-    const ds = iso(d), evs = eventsOn(ds).filter((o) => !isSpan(o)), ex = extrasOn(ds), main = [...evs.filter((o) => !o.routine).map((o) => ({ title: o.title, c: catC(o.cat), warn: needsPick(o), cup: isComp(o) })), ...ex.map((x) => ({ title: x.short, c: x.kind === "pay" ? "var(--babushka)" : x.kind === "bday" ? "var(--sasha)" : "var(--we)", warn: x.over, paid: x.paid }))];
+    const ds = iso(d), evs = eventsOn(ds).filter((o) => !isSpan(o)), ex = extrasOn(ds), main = [...evs.filter((o) => !o.routine).map((o) => ({ title: o.title, c: catC(o.cat), warn: needsPick(o), cup: isComp(o) })), ...ex.map((x) => ({ title: x.short, c: x.kind === "bday" ? "var(--sasha)" : "var(--we)", warn: x.over, paid: x.paid }))];
     const cph = showCycle() ? cyclePhase(ds) : null;
     h += `<div class="mo-c${d.getMonth() !== mo ? " out" : ""}${ds === t ? " today" : ""}${ds === sel ? " sel" : ""}" data-day="${ds}" role="button" tabindex="0" aria-label="${fmtLong(ds)}">
       <span class="n"><b>${d.getDate()}</b>${cph ? `<i class="cdot ${cph}" title="${PHASE_N[cph]}"></i>` : ""}</span>${evs.some((o) => o.routine) ? '<div class="bandline"></div>' : ""}
@@ -408,9 +404,9 @@ function taskShort(t, ds) {
 }
 function todayHTML() {
   const ds = iso(S.sel), isT = ds === iso(today());
-  const ts = dayTasks(ds), evs = eventsOn(ds);
+  const ts = dayTasks(ds).filter((t) => t.data.cat !== "self"), evs = eventsOn(ds);
   const done = ts.filter((t) => t.data.status === "done").length;
-  const cols = [{ k: "important", n: "Важное" }, ...CATS];
+  const cols = [{ k: "important", n: "Важное" }, ...CATS.filter((c) => c.k !== "self" || evs.some((o) => o.cat === c.k && !isSpan(o)))];
   const colHTML = (c) => {
     const ct = ts.filter((t) => (c.k === "important" ? t.data.important : !t.data.important && t.data.cat === c.k));
     const ce = c.k === "important" ? [] : evs.filter((o) => o.cat === c.k && !isSpan(o));
@@ -419,7 +415,7 @@ function todayHTML() {
     const total = ct.length + cp.length;
     return `<div class="col${c.k === "important" ? " important" : ""}" style="--c:${catC(c.k)}">
       <h3>${c.n}<span>${n}/${total}</span></h3>${c.k !== "important" ? '<div class="stripe"></div>' : ""}
-      ${cp.map(({ p, st }) => `<div class="trow${st.overdue ? " over" : ""}"><span class="rub">₽</span><button class="tt" data-pay-open="${p.id}"><span>${esc(p.data.title)} · ${payAmt(p)}</span><small>${p.data.urgent ? "срочно · " : ""}${st.overdue ? "просрочено с " + fmtDate(st.ds) : "оплатить сегодня"}</small></button><button class="paybtn" data-pay="${p.id}">Оплатить</button></div>`).join("")}
+      ${cp.map(({ p, st }) => `<div class="trow${st.overdue ? " over" : ""}"><span class="rub">₽</span><button class="tt" data-pay-open="${p.id}"><span>${esc(p.data.title)} · ${payAmt(p)}</span><small>${p.data.urgent ? "срочно · " : ""}${st.overdue ? "просрочено с " + fmtDate(st.ds) : "оплатить сегодня"}</small></button><button class="paybtn" data-pay="${p.id}">Оплачено</button></div>`).join("")}
       ${ce.map((o) => o.wheel || o.task_id ? `<div class="trow${(o.done_dates || []).includes(o.ds) ? " done" : ""}"><button class="ck${(o.done_dates || []).includes(o.ds) ? " on" : ""}" data-evdone="${o.item.id}" data-ds="${o.ds}" aria-label="Сделано"></button><button class="tt" data-ev="${o.item.id}" data-ds="${o.ds}"><span>${esc(o.title)}</span><small>${esc([o.all_day ? "в течение дня" : o.start || "", o.wheel ? "колесо" : "событие"].filter(Boolean).join(" · "))}</small></button><i class="who" style="background:${PEOPLE[o.who]?.c}"></i></div>`
         : `<button class="erow" data-ev="${o.item.id}" data-ds="${o.ds}"><span class="t">${esc(o.all_day ? "день" : o.start || "")}</span><span>${cupOf(o)}${esc(o.title)}${logiText(o) ? ` · ${esc(logiText(o))}` : ""}</span></button>`).join("")}
       ${ct.map((t) => { const d = t.data, over = d.due && d.due < ds && d.status !== "done";
@@ -440,9 +436,9 @@ function todayHTML() {
       <span class="st">задач ${ts.length} · сделано ${done} · осталось ${ts.length - done}</span>
       <span class="today-add"><button class="btn sm" data-addev="${ds}">+ Событие</button><button class="btn sm" data-addtask="${ds}">+ Задача</button></span>${isT ? "" : '<button class="back" data-nav-today>← вернуться к сегодня</button>'}</div>
     ${al.length || reqs.length || payAl.length || docAl.length || urgent.length || bdAl.length ? `<div class="alerts">
-      ${bdAl.map((x) => `<div class="alert bd"><span>${bdayText(x)}${x.b.note ? ` · ${esc(x.b.note)}` : ""}</span><button data-bday-open="${x.b.id}">Открыть</button></div>`).join("")}
-      ${urgent.map(({ p, st }) => `<div class="alert"><span><b>Срочно оплатить:</b> ${esc(p.data.title)} · ${payAmt(p)} · ${st.left < 0 ? "просрочено" : st.left === 0 ? "сегодня" : "до " + fmtDate(st.ds)}${p.data.note ? " · " + esc(p.data.note) : ""}</span><button data-pay="${p.id}">Оплатить</button></div>`).join("")}
-      ${payAl.map(({ p, st }) => `<div class="alert info"><span>Скоро платёж: ${esc(p.data.title)} ${rub(p.data.amount)}, ${dueLabel(st)}</span><button data-pay="${p.id}">Оплатить</button></div>`).join("")}
+      ${bdAl.map((x) => `<div class="alert bd"><span>${bdayText(x)}${x.b.note ? ` · ${esc(x.b.note)}` : ""}</span><button data-bday-done="${x.b.id}" data-ds="${x.ds}">Поздравили</button></div>`).join("")}
+      ${urgent.map(({ p, st }) => `<div class="alert"><span><b>Срочно оплатить:</b> ${esc(p.data.title)} · ${payAmt(p)} · ${st.left < 0 ? "просрочено" : st.left === 0 ? "сегодня" : "до " + fmtDate(st.ds)}${p.data.note ? " · " + esc(p.data.note) : ""}</span><button data-pay="${p.id}">Оплачено</button></div>`).join("")}
+      ${payAl.map(({ p, st }) => `<div class="alert info"><span>Скоро платёж: ${esc(p.data.title)} ${rub(p.data.amount)}, ${dueLabel(st)}</span><button data-pay="${p.id}">Оплачено</button></div>`).join("")}
       ${docAl.map((d) => `<div class="alert info"><span>${esc(d.data.title)}: ${d.data.expires < tds ? "срок истёк " + fmtDate(d.data.expires) : "действует до " + fmtDate(d.data.expires)}</span><button data-open-doc="${d.id}">Открыть</button></div>`).join("")}
       ${al.map((a) => `<div class="alert"><span>${fmtShort(a.ds)}, ${esc(a.o.title)} ${esc(a.o.start || "")}: никто не забирает Сашу</span><button data-fix="${a.o.item.id}" data-ds="${a.ds}">Назначить</button></div>`).join("")}
       ${reqs.map((t) => `<div class="alert info"><span>${pn(t.data.by)} ${VERB[t.data.by].ask}: ${esc(t.data.title)}${t.data.due ? ` · до ${fmtDate(t.data.due)}` : ""}</span><span style="display:flex;gap:6px"><button data-st="accepted" data-id="${t.id}">Беру</button><button data-st="discuss" data-id="${t.id}" style="background:var(--card-3);color:var(--fg)">Обсудить</button></span></div>`).join("")}
