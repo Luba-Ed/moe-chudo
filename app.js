@@ -406,9 +406,10 @@ function todayHTML() {
   const ds = iso(S.sel), isT = ds === iso(today());
   const ts = dayTasks(ds).filter((t) => t.data.cat !== "self"), evs = eventsOn(ds);
   const done = ts.filter((t) => t.data.status === "done").length;
-  const cols = [{ k: "important", n: "Важное" }, ...CATS.filter((c) => c.k !== "self" || evs.some((o) => o.cat === c.k && !isSpan(o)))];
+  const longTerm = tasks().filter((t) => t.data.cat === "self" && t.data.status !== "done" && passTask(t));
+  const cols = [{ k: "important", n: "Важное" }, ...CATS];
   const colHTML = (c) => {
-    const ct = ts.filter((t) => (c.k === "important" ? t.data.important : !t.data.important && t.data.cat === c.k));
+    const ct = c.k === "self" ? longTerm : ts.filter((t) => (c.k === "important" ? t.data.important : !t.data.important && t.data.cat === c.k));
     const ce = c.k === "important" ? [] : evs.filter((o) => o.cat === c.k && !isSpan(o));
     const cp = c.k === "important" ? payments().map((p) => ({ p, st: payStatus(p) })).filter((x) => !x.st.paid && !x.st.ended && (x.st.ds === ds || (isT && x.st.overdue))) : [];
     const n = ct.filter((t) => t.data.status === "done").length;
@@ -458,7 +459,7 @@ function bindToday(root) {
   $$("[data-addtask]", root).forEach((b) => (b.onclick = () => openTask(null, { due: b.dataset.addtask })));
   $$("[data-addcat]", root).forEach((b) => (b.onclick = () => {
     const k = b.dataset.addcat;
-    openTask(null, { due: iso(S.sel), cat: k === "important" ? "care" : k, important: k === "important" });
+    openTask(null, { due: k === "self" ? "" : iso(S.sel), cat: k === "important" ? "care" : k, important: k === "important" });
   }));
   const back = $("[data-nav-today]", root); if (back) back.onclick = () => { S.sel = today(); S.cursor = today(); render(); };
   $$("[data-go]", root).forEach((b) => (b.onclick = (e) => { e.stopPropagation(); go(b.dataset.go, b.dataset.sub); }));
