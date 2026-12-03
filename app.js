@@ -9,7 +9,7 @@ const PEOPLE = {
   luba: { n: "Люба", c: "var(--luba)" }, zhenya: { n: "Женя", c: "var(--zhenya)" }, we: { n: "Мы", c: "var(--we)" },
   sasha: { n: "Саша", c: "var(--sasha)" }, babushka: { n: "Бабушка", c: "var(--babushka)" }, self: { n: "Сама", c: "var(--muted)" },
 };
-const CATS = [{ k: "work", n: "Работа" }, { k: "care", n: "Забота" }, { k: "sasha", n: "Саша" }, { k: "serv", n: "Служение" }, { k: "self", n: "Долгосрочное" }];
+const CATS = [{ k: "work", n: "Работа" }, { k: "care", n: "Забота" }, { k: "sasha", n: "Саша" }, { k: "serv", n: "Служение" }, { k: "self", n: "Долгосрочно" }];
 const catName = (k) => CATS.find((c) => c.k === k)?.n || "";
 // тип задачи: что именно надо сделать (первым — «без выбора»)
 const TASK_KINDS = [["", "Без выбора"], ["do", "Сделать"], ["call", "Созвониться"], ["pay", "Оплатить"], ["meet", "Встретиться"], ["plan", "Планёрка"]];
@@ -519,8 +519,6 @@ function taskMeta(t) {
   if (t.vis === "private") parts.push("только мне");
   return parts.join(" · ");
 }
-// Вкладка «Задачи» — только «Забота»: дела, которые мы ставим себе, друг другу и просим.
-// Работа, личное и прочее ставится во вкладке «Сегодня».
 function careMeta(t) {
   const d = t.data, me = S.me.person, t0 = iso(today()), parts = [];
   const gen = (p) => (p === "zhenya" ? "Жени" : "Любы");
@@ -539,6 +537,7 @@ function careMeta(t) {
 function renderTasks(main) {
   const me = S.me.person, pa = partner(), t0 = iso(today());
   const care = tasks().filter((t) => t.data.cat === "care");
+  const longTerm = tasks().filter((t) => t.data.cat === "self");
   const open = (t) => t.data.status !== "done";
   const sets = {
     all: care.filter((t) => open(t) && t.data.status !== "declined"),
@@ -546,7 +545,7 @@ function renderTasks(main) {
     partner: care.filter((t) => open(t) && t.data.assignee === pa),
     free: care.filter((t) => open(t) && t.data.assignee === "we"),
     asks: care.filter((t) => open(t) && t.data.assignee !== "we" && t.data.by !== t.data.assignee && (t.data.assignee === me || t.data.by === me) && ["asked", "discuss", "declined"].includes(t.data.status)),
-    done: care.filter((t) => !open(t)).sort((a, b) => (b.data.done_on || "").localeCompare(a.data.done_on || "")).slice(0, 60),
+    done: [...care, ...longTerm].filter((t) => !open(t)).sort((a, b) => (b.data.done_on || "").localeCompare(a.data.done_on || "")).slice(0, 60),
   };
   if (!sets[S.ttab]) S.ttab = "all";
   const tabs = [["all", "Все"], ["mine", "Мои"], ["partner", pn(pa)], ["free", "Свободные"], ["asks", "Просьбы"], ["done", "Сделано"]];
@@ -569,10 +568,14 @@ function renderTasks(main) {
       ${act}</div>`;
   };
   main.innerHTML = `<div class="page-h"><h1>Задачи</h1><span class="spacer"></span><button class="icon-btn big-plus" data-care-new aria-label="Новая задача">+</button></div>
-    <span class="note">Здесь «Забота»: дела себе, ${pa === "zhenya" ? "Жене" : "Любе"} и просьбы друг другу. Просьба приходит уведомлением. Работа и личное — во вкладке «Сегодня».</span>
+    <span class="note">Здесь «Забота»: дела себе, ${pa === "zhenya" ? "Жене" : "Любе"} и просьбы друг другу. Просьба приходит уведомлением.</span>
     <div class="tabs">${tabs.map(([k, n]) => `<button class="${S.ttab === k ? "on" : ""}" data-tt="${k}">${n} · ${sets[k].length}</button>`).join("")}</div>
-    <div class="list">${list.length ? groups.filter((g) => g[1].length).map(([n, l]) => `<div class="group-h">${n}</div>${l.map(card).join("")}`).join("") : '<div class="empty">Здесь пусто. Нажмите «+», чтобы поставить задачу себе, партнёру или попросить о чём-то.</div>'}</div>`;
+    <div class="list">${list.length ? groups.filter((g) => g[1].length).map(([n, l]) => `<div class="group-h">${n}</div>${l.map(card).join("")}`).join("") : '<div class="empty">Здесь пусто. Нажмите «+», чтобы поставить задачу себе, партнёру или попросить о чём-то.</div>'}</div>
+    <div class="panel"><h2>Долгосрочно <button class="btn" data-long-new>+ Задача</button></h2>
+      <div class="list">${longTerm.filter(open).sort(byDue).map(card).join("") || '<div class="empty">Пока нет долгосрочных задач</div>'}</div>
+    </div>`;
   $$("[data-tt]", main).forEach((b) => (b.onclick = () => { S.ttab = b.dataset.tt; render(); }));
+  $("[data-long-new]", main).onclick = () => openTask(null, { cat: "self", due: "" });
   $("[data-care-new]", main).onclick = () => openTask(null, { cat: "care", care: true, due: "" });
   $$("[data-take]", main).forEach((b) => (b.onclick = async () => {
     const t = tasks().find((x) => x.id === b.dataset.take); if (!t) return;

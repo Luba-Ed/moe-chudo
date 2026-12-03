@@ -100,7 +100,9 @@ function paymentsWidget() {
 function renderMoney(main) {
   if (!S.mmonth) S.mmonth = new Date(today().getFullYear(), today().getMonth(), 1);
   const y = S.mmonth.getFullYear(), m = S.mmonth.getMonth(), mk = `${y}-${pad(m + 1)}`;
-  const isCur = mk === iso(today()).slice(0, 7);
+  const now = today();
+  const isCur = mk === iso(now).slice(0, 7);
+  const meter = isCur ? meterReminder(now, mk) : "";
   const paid = paidInMonth(mk), total = paid.reduce((s, x) => s + x.amount, 0);
   const due = dueInMonth(y, m), dueSum = due.reduce((s, x) => s + (+x.p.data.amount || 0), 0);
   // к оплате: в текущем месяце — всё неоплаченное (включая просроченное и ближайшее), в другом — то, что на этот месяц
@@ -133,7 +135,7 @@ function renderMoney(main) {
             <b class="sum">${amount ? rub(amount) : '<span class="muted">—</span>'}</b><button class="undo" data-unpay="${p.id}" data-key="${key}" title="Снять отметку об оплате" aria-label="Снять отметку об оплате">↩</button></div>`).join("") || '<span class="note">Пока ничего не оплачено</span>'}</div>
       </div>
       <div style="display:flex;flex-direction:column;gap:16px;min-width:0">
-        ${meterPanel(y, m, mk)}
+        ${meter}
         <div class="panel"><h2>На что уходят деньги <span class="mono" style="font-size:16px">${rub(total)}</span></h2>
           ${byCat.map((x) => `<div class="catrow"><span><i class="dot" style="background:${x.c.c}"></i>${x.c.n}<small class="muted mono">${total ? Math.round((x.sum / total) * 100) + "%" : ""}</small></span><b>${rub(x.sum)}${x.lim ? `<small> из ${rub(x.lim)}</small>` : ""}</b>
             <div class="bar"><i style="width:${(x.sum / maxCat) * 100}%;background:${x.lim && x.sum > x.lim ? "var(--warn)" : x.c.c}"></i>${x.lim ? `<em style="left:${(x.lim / maxCat) * 100}%"></em>` : ""}</div></div>`).join("") || '<span class="note">Когда отметите платежи оплаченными, здесь появится разбивка по категориям.</span>'}
@@ -144,7 +146,24 @@ function renderMoney(main) {
   $$("[data-mm]", main).forEach((b) => (b.onclick = () => { const n = +b.dataset.mm; S.mmonth = n === 0 ? new Date(today().getFullYear(), today().getMonth(), 1) : new Date(y, m + n, 1); render(); }));
   $("[data-new-pay]", main).onclick = () => openPayment(null);
   $("#budgetSet", main).onclick = openBudget;
-  $("[data-meter]", main).onclick = () => openMeters(y, m, mk);
+  const meterButton = $("[data-meter]", main);
+  if (meterButton) meterButton.onclick = async () => {
+    meterButton.disabled = true;
+    try {
+      const item = meterEntry(mk);
+      const data = { ...item?.data, key: "meter_readings:" + mk, submitted: true };
+      const saved = await guard(async () => {
+        await DB.save(item ? { ...item, data } : { id: monthlyRecordId("1", mk), type: "kv", vis: "shared", data }, S.me);
+        return true;
+      });
+      if (saved) {
+        meterButton.closest(".panel").remove();
+        await reload();
+      }
+    } finally {
+      meterButton.disabled = false;
+    }
+  };
   bindToday(main);
 }
 function bindMoney(root) {
@@ -213,52 +232,27 @@ function openMoney(id, preset = {}) {
   });
   draw();
 }
-const METER_FIELDS = [["cold", "Холодная вода, м³"], ["hot", "Горячая вода, м³"], ["power", "Электричество, кВт·ч"]];
 const meterEntry = (month) => kv("meter_readings:" + month);
 function monthlyRecordId(group, month) {
   return "6ffdfc6f-23e3-469e-8e4a-" + (group + month.replace("-", "")).padStart(12, "0");
 }
-function meterPanel(y, m, month) {
-  const day = +budget().meter_day;
-  const due = day ? iso(new Date(y, m, Math.min(day, new Date(y, m + 1, 0).getDate()))) : "";
+function meterReminder(date, month) {
+  const day = date.getDate();
   const entry = meterEntry(month)?.data;
-  const overdue = due && due < iso(today()) && !entry;
-  return `<div class="panel"><h2>Показания счётчиков <button class="btn" data-meter>${entry ? "Изменить" : "Внести показания"}</button></h2>
-    <span class="note">${due ? "Срок: до " + fmtDate(due) + " включительно" : "День подачи можно указать в настройках бюджета"}${overdue ? " · срок прошёл" : ""}</span>
-    ${entry ? METER_FIELDS.filter(([key]) => entry.readings[key] != null).map(([key, label]) => `<div class="setrow"><span>${label}</span><b>${entry.readings[key].toLocaleString("ru-RU")}</b></div>`).join("") : ""}</div>`;
+  if (day < 23 || day > 25 || entry?.submitted || entry?.readings) return "";
+  return `<div class="panel"><h2>Показания счётчиков <button class="btn" data-meter>Внёс</button></h2></div>`;
 }
 
-function openMeters(y, m, month) {
-  const key = "meter_readings:" + month;
-  const readings = meterEntry(month)?.data.readings || {};
-  openModal(`<div class="sheet-h"><button data-close>Отмена</button><b>Показания · ${MONTHS[m]} ${y}</b><button class="go" data-save>Сохранить</button></div>
-    ${METER_FIELDS.map(([key, label]) => `<label class="field"><span>${label}</span><input type="number" step="any" min="0" inputmode="decimal" data-meter-key="${key}" value="${readings[key] ?? ""}"></label>`).join("")}`, (modal) => {
-    $("[data-close]", modal).onclick = closeModal;
-    $("[data-save]", modal).onclick = async () => {
-      const inputs = $$("[data-meter-key]", modal);
-      if (inputs.some((input) => !input.checkValidity())) return toast("Проверьте показания счётчиков");
-      const values = Object.fromEntries(inputs.filter((input) => input.value !== "").map((input) => [input.dataset.meterKey, input.valueAsNumber]));
-      if (!Object.keys(values).length) return toast("Введите хотя бы одно показание");
-      const item = meterEntry(month);
-      const data = { key, readings: values };
-      closeModal();
-      await saveItem(item ? { ...item, data } : { id: monthlyRecordId("1", month), type: "kv", vis: "shared", data }, "Показания сохранены");
-    };
-  });
-}
 function openBudget() {
   const b = budget();
   const F = { limits: { ...(b.limits || {}) } };
   openModal(`<div class="sheet-h"><button data-close>Отмена</button><b>Настройки бюджета</b><button class="go" data-save>Готово</button></div>
-    <label class="field"><span>Внести показания до какого числа</span><input id="meterDay" type="number" min="1" max="31" step="1" inputmode="numeric" value="${esc(b.meter_day || "")}" placeholder="Например, 25"></label>
     <div class="field"><span>Лимиты на месяц, ₽ (необязательно)</span>${MCATS.map((c) => `<label class="setrow"><span><i class="dot" style="background:${c.c}"></i> ${c.n}</span><input data-lim="${c.k}" inputmode="numeric" value="${esc(F.limits[c.k] || "")}" placeholder="—" style="width:110px;text-align:right;background:var(--card-2);border:0;border-radius:8px;padding:6px 8px"></label>`).join("")}</div>
     <div class="sheet-foot"><span></span><button class="btn primary" data-save>Сохранить</button></div>`, (m) => {
     $("[data-close]", m).onclick = closeModal;
     $$("[data-save]", m).forEach((btn) => (btn.onclick = async () => {
-      const meterDay = $("#meterDay", m);
-      if (!meterDay.checkValidity()) return toast("Укажите число от 1 до 31");
       const limits = {}; $$("[data-lim]", m).forEach((i) => { const v = parseFloat(i.value.replace(/\s/g, "")); if (v > 0) limits[i.dataset.lim] = v; });
-      const it = kv("budget"); const data = { ...b, key: "budget", meter_day: meterDay.valueAsNumber || null, limits };
+      const it = kv("budget"); const data = { ...b, key: "budget", limits };
       closeModal();
       await saveItem(it ? { ...it, data } : { type: "kv", vis: "shared", data }, "Настройки сохранены");
     }));
