@@ -682,11 +682,17 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   border: 0;
   border-radius: 7px;
   background: var(--card-3);
-  color: var(--fg);
+  color: #858585;
   font: 18px/1 var(--mono);
   cursor: pointer;
 }
 @media (max-width: 600px) {
   .mo-c .n { flex-wrap: wrap; }
   .mo-c .month-plan { width: 24px; height: 24px; }
+}
+
+.month-time { font-variant-numeric: tabular-nums; font-weight: 600; }
+@media (max-width: 700px) {
+  .mo-c .chip { font-size: 10px; height: auto; padding: 2px; background: var(--card); border-left: 2px solid var(--c); }
+  .month-time { display: block; }
 }
