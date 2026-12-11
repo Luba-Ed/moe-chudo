@@ -672,3 +672,21 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 
 /* Саша на телефоне и планшете: сверху соревнование, уроки и «что взять», потом неделя */
 @media (max-width: 1100px) { .sasha-grid .sasha-side { order: -1; } }
+
+.mo-c .month-plan {
+  margin-left: auto;
+  flex: 0 0 auto;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: var(--card-3);
+  color: var(--fg);
+  font: 18px/1 var(--mono);
+  cursor: pointer;
+}
+@media (max-width: 600px) {
+  .mo-c .n { flex-wrap: wrap; }
+  .mo-c .month-plan { width: 24px; height: 24px; }
+}
