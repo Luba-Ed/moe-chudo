@@ -358,7 +358,7 @@ function monthHTML() {
     const ds = iso(d), evs = eventsOn(ds).filter((o) => !isSpan(o)), ex = extrasOn(ds), main = [...evs.filter((o) => !o.routine).map((o) => ({ title: o.title, c: catC(o.cat), warn: needsPick(o), cup: isComp(o) })), ...ex.map((x) => ({ title: x.short, c: x.kind === "bday" ? "var(--sasha)" : "var(--we)", warn: x.over, paid: x.paid }))];
     const cph = showCycle() ? cyclePhase(ds) : null;
     h += `<div class="mo-c${d.getMonth() !== mo ? " out" : ""}${ds === t ? " today" : ""}${ds === sel ? " sel" : ""}" data-day="${ds}" role="button" tabindex="0" aria-label="${fmtLong(ds)}">
-      <span class="n"><b>${d.getDate()}</b>${cph ? `<i class="cdot ${cph}" title="${PHASE_N[cph]}"></i>` : ""}</span>${evs.some((o) => o.routine) ? '<div class="bandline"></div>' : ""}
+      <span class="n"><b>${d.getDate()}</b>${cph ? `<i class="cdot ${cph}" title="${PHASE_N[cph]}"></i>` : ""}<button type="button" class="month-plan" data-addev="${ds}" aria-label="Добавить план на ${fmtLong(ds)}" title="Добавить план">+</button></span>${evs.some((o) => o.routine) ? '<div class="bandline"></div>' : ""}
       ${main.slice(0, 3).map((o) => `<span class="chip${o.warn ? " warn" : ""}${o.paid ? " paid" : ""}" style="--c:${o.c}">${o.cup ? CUP_SVG : ""}${esc(o.title)}</span>`).join("")}
       ${main.length > 3 ? `<span class="more">ещё ${main.length - 3}</span>` : ""}</div>`;
   }
