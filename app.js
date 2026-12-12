@@ -317,7 +317,7 @@ const evBtn = (o) => `<button class="ev${needsPick(o) ? " warn" : ""}${evDone(o)
   <span class="tx"><span>${esc(timeLabel(o))}</span><b>${cupOf(o)}${esc(o.title)}</b>${logiText(o, true) ? `<small>${esc(logiText(o, true))}</small>` : ""}</span>${whoDots(o)}</button>`;
 
 // события на несколько дней (поездки, мероприятия) рисуем одной полосой через все их дни
-const isSpan = (o) => !!(o.all_day && o.end_date && o.end_date > o.date && !(o.repeat && o.repeat.days?.length));
+const isSpan = (o) => !!(o.end_date && o.end_date > o.date && !(o.repeat && o.repeat.days?.length));
 function spansIn(days) {
   const from = days[0], to = days[days.length - 1];
   return events().filter((e) => isSpan(e.data) && e.data.date <= to && e.data.end_date >= from)
@@ -760,10 +760,10 @@ function openEvent(id, ds, preset = {}) {
       <div class="field"><span>Сфера</span>${choice("cat", CATS.map((c) => [c.k, c.n, catC(c.k)]), F.cat)}</div>
       <div class="field"><span>Чьё</span>${choice("who", [[me, "Моё", PEOPLE[me].c], [pa, pn(pa), PEOPLE[pa].c], ["we", "Мы", PEOPLE.we.c], ["sasha", "Саша", PEOPLE.sasha.c]], F.who)}</div>
       ${F.who === me ? `<div class="field"><span>Кто видит</span>${choice("vis", [["private", "только мне"], ["visible", `видно ${pa === "zhenya" ? "Жене" : "Любе"}`], ["shared", "править могут оба"]], F.vis)}</div>` : ""}
-      <div class="frow3"><label class="field"><span>${F.rep ? "Начиная с" : "Дата"}</span><input type="date" data-k="date" value="${F.date}"></label>
-        ${F.all_day ? `<label class="field" style="grid-column:span 2"><span>По (включительно)</span><input type="date" data-k="end_date" value="${F.end_date || ""}"></label>`
-          : `${timeField("Начало", "start", F.start)}${timeField("Конец", "end", F.end)}`}</div>
-      <div class="field" style="gap:12px">${toggle("all_day", F.all_day, "Весь день", "поездка, праздник, несколько дней")}
+      <div class="frow"><label class="field"><span>${F.rep ? "Начиная с" : "Дата начала"}</span><input type="date" data-k="date" value="${F.date}"></label>
+        ${F.rep ? "" : `<label class="field"><span>По какое число включительно</span><input type="date" data-k="end_date" value="${F.end_date || ""}"></label>`}</div>
+      ${F.all_day ? "" : `<div class="frow">${timeField("Начало", "start", F.start)}${timeField("Конец", "end", F.end)}</div>`}
+      <div class="field" style="gap:12px">${toggle("all_day", F.all_day, "Весь день")}
         ${toggle("rep", F.rep, "Повторять по дням недели")}
         ${F.rep ? `<div class="days">${WDS.map((n, i) => `<button type="button" class="${F.days.includes(i) ? "on" : ""}" data-day-t="${i}">${n}</button>`).join("")}</div>
           <label class="switch"><span>До даты<small>пусто — без конца</small></span><input type="date" data-k="until" value="${F.until || ""}" style="background:var(--card-2);border:0;border-radius:8px;padding:6px 8px;max-width:160px"></label>
@@ -795,6 +795,8 @@ function openEvent(id, ds, preset = {}) {
 }
 async function saveEvent(e, F, onlyDs, openDs) {
   if (!F.title.trim()) return toast("Напишите название");
+  if (!F.date) return toast("Выберите дату начала");
+  if (!F.rep && F.end_date && F.end_date < F.date) return toast("Окончание раньше начала");
   if (F.rep && !F.days.length) return toast("Выберите хотя бы один день недели");
   if (onlyDs && e) {
     const keys = ["title", "start", "end", "drop", "pick", "from", "to", "note"];
@@ -808,7 +810,7 @@ async function saveEvent(e, F, onlyDs, openDs) {
   const me = S.me.person;
   const d = {
     title: F.title.trim(), cat: F.cat, who: F.who, date: F.date, all_day: !!F.all_day,
-    start: F.all_day ? "" : F.start || "", end: F.all_day ? "" : F.end || "", end_date: F.all_day && F.end_date >= F.date ? F.end_date : "",
+    start: F.all_day ? "" : F.start || "", end: F.all_day ? "" : F.end || "", end_date: !F.rep && F.end_date >= F.date ? F.end_date : "",
     note: (F.note || "").trim(), by: e ? e.data.by : me,
   };
   if (F.who === "sasha") Object.assign(d, { drop: F.drop || "", pick: F.pick || "", from: F.from || "", to: F.to || "", no_pick: !!F.no_pick, competition: isComp(F) });
